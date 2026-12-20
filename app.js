@@ -2,10 +2,14 @@ const STORAGE_KEY = "coco_gemini_key";
 const MODEL_STORAGE_KEY = "coco_gemini_model";
 let API_KEY = localStorage.getItem(STORAGE_KEY) || "";
 
+const ALLOWED_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"];
 const modelSelect = document.getElementById("model-select");
 const savedModel = localStorage.getItem(MODEL_STORAGE_KEY);
-if (savedModel && [...modelSelect.options].some((o) => o.value === savedModel)) {
+if (savedModel && ALLOWED_MODELS.includes(savedModel)) {
   modelSelect.value = savedModel;
+} else {
+  modelSelect.value = "gemini-3.5-flash-lite";
+  localStorage.setItem(MODEL_STORAGE_KEY, "gemini-3.5-flash-lite");
 }
 modelSelect.addEventListener("change", () => {
   localStorage.setItem(MODEL_STORAGE_KEY, modelSelect.value);
@@ -311,6 +315,26 @@ function layoutGraph(promptText, graph) {
   workspace.scrollTo({ top: Math.max(0, baseY - 30), behavior: "smooth" });
 }
 
+async function callModel(modelName, promptText) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(API_KEY)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      generationConfig: { responseMimeType: "application/json" },
+      contents: [{ role: "user", parts: [{ text: promptText }] }]
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error?.message || "API request failed");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
 async function visualizePrompt() {
   const promptText = promptInput.value.trim();
   if (!promptText) {
@@ -328,21 +352,22 @@ async function visualizePrompt() {
   sendBtn.disabled = true;
   statusText.textContent = "Mapping...";
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${encodeURIComponent(API_KEY)}`;
-
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        generationConfig: { responseMimeType: "application/json" },
-        contents: [{ role: "user", parts: [{ text: promptText }] }]
-      })
-    });
-
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || "API request failed");
+    let data;
+    try {
+      data = await callModel(activeModel, promptText);
+    } catch (err) {
+      // If selected model is unavailable/deprecated, try the other supported model once
+      const fallback = ALLOWED_MODELS.find((m) => m !== activeModel);
+      if (fallback && (err.status === 404 || err.status === 400 || /no longer available/i.test(err.message))) {
+        statusText.textContent = "Retrying...";
+        data = await callModel(fallback, promptText);
+        modelSelect.value = fallback;
+        localStorage.setItem(MODEL_STORAGE_KEY, fallback);
+      } else {
+        throw err;
+      }
+    }
 
     const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
     const cleaned = raw.replace(/```json|```/g, "").trim();

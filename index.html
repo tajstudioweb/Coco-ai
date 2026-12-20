@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Coco AI</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
 
@@ -12,8 +12,8 @@
     <div class="brand">Coco AI</div>
     <div class="header-actions">
       <select id="model-select" aria-label="Select AI Model">
-        <option value="gemini-2.5-flash">Gemini 2.5 Flash (Free)</option>
-        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Free)</option>
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Free)</option>
+        <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Free)</option>
       </select>
       <button class="secondary" id="clear-btn" type="button">Clear</button>
       <button class="secondary" id="key-btn" type="button">Key</button>
@@ -37,7 +37,6 @@
     </div>
   </main>
 
-  <!-- Always-visible prompt bar on both mobile and desktop -->
   <div class="prompt-bar" id="prompt-bar">
     <button class="icon-btn" id="keyboard-btn" type="button" aria-label="Focus keyboard" title="Keyboard">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -77,6 +76,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>
