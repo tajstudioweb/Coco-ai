@@ -16,8 +16,9 @@ modelSelect.addEventListener("change", () => {
 });
 
 const SYSTEM_PROMPT = `You are Coco AI, a visual thinking engine.
-Break your explanation into a structured graph of connected boxes (nodes) and directional links (edges).
-Return ONLY valid JSON matching this exact schema:
+Break your explanation into a sequence of connected segments (nodes) and directional links (edges).
+Do NOT invent image URLs. To attach a real sourced image, provide "image_query" (a 2-5 word Wikimedia Commons / Wikipedia subject query).
+Return ONLY valid JSON matching this schema:
 {
   "nodes": [
     {
@@ -25,7 +26,8 @@ Return ONLY valid JSON matching this exact schema:
       "type": "concept" | "action" | "result" | "diagram",
       "title": "Short heading (2-5 words)",
       "body": "Concise explanation (1-2 sentences max).",
-      "svg": "Optional simple black-and-white inline <svg viewBox='0 0 180 100'>...</svg> diagram if helpful, otherwise null."
+      "image_query": "Optional subject for sourced photo/diagram, or null",
+      "svg": "Optional simple black-and-white inline <svg viewBox='0 0 180 100'>...</svg> diagram if helpful, otherwise null"
     }
   ],
   "edges": [
@@ -36,7 +38,7 @@ Return ONLY valid JSON matching this exact schema:
     }
   ]
 }
-Keep graphs focused: 3 to 5 nodes.`;
+Keep graphs focused: 3 to 6 nodes.`;
 
 const workspace = document.getElementById("workspace");
 const stage = document.getElementById("canvas-stage");
@@ -58,6 +60,7 @@ const apiKeyInput = document.getElementById("api-key-input");
 const nodeMap = new Map();
 const edgesList = [];
 let clusterOffsetY = 50;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function sanitizeSvg(svgString) {
   if (typeof svgString !== "string" || !svgString.includes("<svg")) return null;
@@ -74,6 +77,40 @@ function sanitizeSvg(svgString) {
     }
   });
   return svg;
+}
+
+// Fetch a real sourced image from Wikimedia Commons API (no AI image generation)
+async function fetchSourcedImage(query) {
+  if (!query || typeof query !== "string") return null;
+  try {
+    const params = new URLSearchParams({
+      action: "query",
+      generator: "search",
+      gsrsearch: query,
+      gsrnamespace: "6", // File namespace
+      gsrlimit: "3",
+      prop: "imageinfo",
+      iiprop: "url|extmetadata",
+      iiurlwidth: "400",
+      format: "json",
+      origin: "*"
+    });
+    const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const pages = Object.values(data?.query?.pages || {});
+    for (const page of pages) {
+      const info = page?.imageinfo?.[0];
+      const url = info?.thumburl || info?.url;
+      if (url && !/\.svg$/i.test(url)) {
+        const descUrl = info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`;
+        return { url, sourceLabel: "Wikimedia", sourceUrl: descUrl };
+      }
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
 }
 
 keyboardBtn.addEventListener("click", () => {
@@ -101,12 +138,12 @@ clearBtn.addEventListener("click", () => {
   nodeMap.clear();
   edgesList.length = 0;
   clusterOffsetY = 50;
-  renderEdges();
+  renderEdges(false);
   emptyHint.style.display = "block";
   statusText.textContent = "Cleared";
 });
 
-function createNode({ id, type, title, body, svg, x, y }) {
+function createNode({ id, type, title, body, media, svg, x, y }) {
   emptyHint.style.display = "none";
   const el = document.createElement("div");
   el.className = `node type-${type || "concept"}`;
@@ -130,6 +167,31 @@ function createNode({ id, type, title, body, svg, x, y }) {
   if (title) el.appendChild(titleEl);
   if (body) el.appendChild(bodyEl);
 
+  if (media && media.url) {
+    const mediaBox = document.createElement("div");
+    mediaBox.className = "node-media";
+    const img = document.createElement("img");
+    img.src = media.url;
+    img.alt = title || "Sourced image";
+    img.loading = "lazy";
+    img.onerror = () => mediaBox.remove();
+    mediaBox.appendChild(img);
+
+    const srcBar = document.createElement("div");
+    srcBar.className = "node-source";
+    const label = document.createElement("span");
+    label.textContent = `Source: ${media.sourceLabel}`;
+    const link = document.createElement("a");
+    link.href = media.sourceUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Verify";
+    srcBar.appendChild(label);
+    srcBar.appendChild(link);
+    mediaBox.appendChild(srcBar);
+    el.appendChild(mediaBox);
+  }
+
   const safeSvg = sanitizeSvg(svg);
   if (safeSvg) {
     const drawBox = document.createElement("div");
@@ -139,6 +201,8 @@ function createNode({ id, type, title, body, svg, x, y }) {
   }
 
   stage.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("visible"));
+
   const record = { id, el, x, y };
   nodeMap.set(id, record);
   makeDraggable(record);
@@ -150,6 +214,7 @@ function makeDraggable(record) {
   let startX, startY, origX, origY;
 
   record.el.addEventListener("pointerdown", (e) => {
+    if (e.target.tagName === "A") return;
     dragging = true;
     startX = e.clientX;
     startY = e.clientY;
@@ -164,7 +229,7 @@ function makeDraggable(record) {
     record.y = Math.max(0, origY + (e.clientY - startY));
     record.el.style.left = `${record.x}px`;
     record.el.style.top = `${record.y}px`;
-    renderEdges();
+    renderEdges(true);
   });
   const end = () => {
     if (!dragging) return;
@@ -175,7 +240,7 @@ function makeDraggable(record) {
   record.el.addEventListener("pointercancel", end);
 }
 
-function renderEdges() {
+function renderEdges(immediate = false) {
   svgLayer.querySelectorAll(".edge-group").forEach((g) => g.remove());
 
   for (const edge of edgesList) {
@@ -216,9 +281,12 @@ function renderEdges() {
     path.setAttribute("stroke", "#111111");
     path.setAttribute("stroke-width", "1.35");
     path.setAttribute("marker-end", "url(#arrow)");
+    path.setAttribute("class", immediate ? "edge-path drawn" : "edge-path");
     g.appendChild(path);
 
     if (edge.label) {
+      const lg = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      lg.setAttribute("class", immediate ? "edge-label-group drawn" : "edge-label-group");
       const midX = (x1 + x2) / 2;
       const midY = (y1 + y2) / 2 - 4;
       const textBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -228,7 +296,7 @@ function renderEdges() {
       textBg.setAttribute("width", approxW);
       textBg.setAttribute("height", 15);
       textBg.setAttribute("fill", "#fafafa");
-      g.appendChild(textBg);
+      lg.appendChild(textBg);
 
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
       text.setAttribute("x", midX);
@@ -239,14 +307,22 @@ function renderEdges() {
       text.setAttribute("font-weight", "600");
       text.setAttribute("fill", "#4b5563");
       text.textContent = edge.label;
-      g.appendChild(text);
+      lg.appendChild(text);
+      g.appendChild(lg);
     }
 
     svgLayer.appendChild(g);
+    if (!immediate) {
+      requestAnimationFrame(() => {
+        path.classList.add("drawn");
+        const lg = g.querySelector(".edge-label-group");
+        if (lg) lg.classList.add("drawn");
+      });
+    }
   }
 }
 
-function layoutGraph(promptText, graph) {
+async function animateGraph(promptText, graph) {
   const batchId = Date.now();
   const isMobile = window.innerWidth <= 680;
   const baseX = isMobile ? 24 : 50;
@@ -263,56 +339,73 @@ function layoutGraph(promptText, graph) {
   });
 
   const nodes = graph.nodes || [];
-  if (isMobile) {
-    nodes.forEach((n, idx) => {
-      const mappedId = `${batchId}_${n.id}`;
-      createNode({
-        id: mappedId,
-        type: n.type,
-        title: n.title,
-        body: n.body,
-        svg: n.svg,
-        x: baseX + (idx % 2 === 0 ? 12 : 40),
-        y: baseY + (idx + 1) * 170
-      });
-      if (idx === 0) edgesList.push({ from: promptNodeId, to: mappedId, label: "explains" });
-    });
-    clusterOffsetY += (nodes.length + 1) * 170 + 70;
-  } else {
-    const colSpacing = 280;
-    const rowSpacing = 190;
-    nodes.forEach((n, idx) => {
-      const mappedId = `${batchId}_${n.id}`;
-      const col = Math.floor(idx / 2) + 1;
-      const row = idx % 2;
-      createNode({
-        id: mappedId,
-        type: n.type,
-        title: n.title,
-        body: n.body,
-        svg: n.svg,
-        x: baseX + col * colSpacing,
-        y: baseY + row * rowSpacing
-      });
-      if (idx === 0) edgesList.push({ from: promptNodeId, to: mappedId, label: "explains" });
-    });
-    clusterOffsetY += Math.max(240, Math.min(2, nodes.length) * rowSpacing + 70);
-  }
+  const edges = graph.edges || [];
+  const idMap = new Map();
 
-  (graph.edges || []).forEach((e) => {
-    edgesList.push({
-      from: `${batchId}_${e.from}`,
-      to: `${batchId}_${e.to}`,
-      label: e.label || ""
-    });
+  // Fetch sourced images in parallel before animating segments in
+  const mediaList = await Promise.all(nodes.map((n) => fetchSourcedImage(n.image_query)));
+
+  const positions = nodes.map((n, idx) => {
+    const mappedId = `${batchId}_${n.id}`;
+    idMap.set(n.id, mappedId);
+    if (isMobile) {
+      return {
+        mappedId,
+        x: baseX + (idx % 2 === 0 ? 10 : 34),
+        y: baseY + (idx + 1) * 235
+      };
+    }
+    const col = Math.floor(idx / 2) + 1;
+    const row = idx % 2;
+    return {
+      mappedId,
+      x: baseX + col * 290,
+      y: baseY + row * 255
+    };
   });
 
+  const maxBottom = positions.reduce((acc, p) => Math.max(acc, p.y + 260), baseY + 260);
+  clusterOffsetY = maxBottom + 70;
   if (clusterOffsetY + 300 > stage.offsetHeight) {
     stage.style.height = `${clusterOffsetY + 500}px`;
   }
 
-  renderEdges();
-  workspace.scrollTo({ top: Math.max(0, baseY - 30), behavior: "smooth" });
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    const pos = positions[i];
+    statusText.textContent = `Segment ${i + 1}/${nodes.length}`;
+
+    createNode({
+      id: pos.mappedId,
+      type: n.type,
+      title: n.title,
+      body: n.body,
+      media: mediaList[i],
+      svg: n.svg,
+      x: pos.x,
+      y: pos.y
+    });
+
+    if (i === 0) {
+      edgesList.push({ from: promptNodeId, to: pos.mappedId, label: "explains" });
+    }
+
+    // Draw any edges whose target is now visible
+    const visibleIds = new Set([promptNodeId, ...positions.slice(0, i + 1).map((p) => p.mappedId)]);
+    for (const e of edges) {
+      const fromId = idMap.get(e.from);
+      const toId = idMap.get(e.to);
+      if (!fromId || !toId) continue;
+      if (visibleIds.has(fromId) && visibleIds.has(toId)) {
+        const exists = edgesList.some((x) => x.from === fromId && x.to === toId);
+        if (!exists) edgesList.push({ from: fromId, to: toId, label: e.label || "" });
+      }
+    }
+
+    renderEdges(false);
+    workspace.scrollTo({ top: Math.max(0, pos.y - 60), behavior: "smooth" });
+    await sleep(420);
+  }
 }
 
 async function callModel(modelName, promptText) {
@@ -357,7 +450,6 @@ async function visualizePrompt() {
     try {
       data = await callModel(activeModel, promptText);
     } catch (err) {
-      // If selected model is unavailable/deprecated, try the other supported model once
       const fallback = ALLOWED_MODELS.find((m) => m !== activeModel);
       if (fallback && (err.status === 404 || err.status === 400 || /no longer available/i.test(err.message))) {
         statusText.textContent = "Retrying...";
@@ -373,7 +465,7 @@ async function visualizePrompt() {
     const cleaned = raw.replace(/```json|```/g, "").trim();
     const graph = JSON.parse(cleaned);
 
-    layoutGraph(promptText, graph);
+    await animateGraph(promptText, graph);
     statusText.textContent = "Ready";
   } catch (err) {
     statusText.textContent = "Error";
@@ -386,7 +478,7 @@ async function visualizePrompt() {
       y: clusterOffsetY
     });
     clusterOffsetY += 160;
-    renderEdges();
+    renderEdges(true);
   } finally {
     sendBtn.disabled = false;
   }

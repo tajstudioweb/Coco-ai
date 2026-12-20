@@ -126,7 +126,7 @@ button.secondary {
 
 .node {
   position: absolute;
-  width: 220px;
+  width: 230px;
   background: var(--surface);
   border: 1.5px solid var(--ink);
   border-radius: 8px;
@@ -135,6 +135,14 @@ button.secondary {
   cursor: grab;
   user-select: none;
   touch-action: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.97);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.node.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 .node:active {
@@ -165,6 +173,39 @@ button.secondary {
   white-space: pre-wrap;
 }
 
+.node-media {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fdfdfd;
+  overflow: hidden;
+}
+
+.node-media img {
+  display: block;
+  width: 100%;
+  height: 124px;
+  object-fit: cover;
+  background: #f3f4f6;
+}
+
+.node-source {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: #fafafa;
+  border-top: 1px solid var(--border);
+}
+
+.node-source a {
+  color: var(--ink);
+  text-decoration: underline;
+  font-weight: 600;
+}
+
 .node-drawing {
   margin-top: 8px;
   border: 1px solid var(--border);
@@ -188,6 +229,25 @@ button.secondary {
 .node.type-prompt .node-type,
 .node.type-prompt .node-body {
   color: #d1d5db;
+}
+
+.edge-path {
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  transition: stroke-dashoffset 0.55s ease;
+}
+
+.edge-path.drawn {
+  stroke-dashoffset: 0;
+}
+
+.edge-label-group {
+  opacity: 0;
+  transition: opacity 0.35s ease 0.2s;
+}
+
+.edge-label-group.drawn {
+  opacity: 1;
 }
 
 #empty-hint {
@@ -308,5 +368,5 @@ button.secondary {
 
 @media (max-width: 680px) {
   select#model-select { max-width: 120px; font-size: 0.72rem; }
-  .node { width: 190px; padding: 10px; }
+  .node { width: 196px; padding: 10px; }
 }
