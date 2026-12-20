@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Coco AI</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
 
@@ -12,19 +12,19 @@
     <div class="brand">Coco AI</div>
     <div class="header-actions">
       <select id="model-select" aria-label="Select AI Model">
-        <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Free)</option>
-        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Free)</option>
-        <option value="gemma-4-31b-it">Gemma 4 31B (Free Only)</option>
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash (Free)</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Free)</option>
       </select>
-      <button class="secondary" id="clear-btn">Clear</button>
-      <button class="secondary" id="key-btn">Key</button>
+      <button class="secondary" id="clear-btn" type="button">Clear</button>
+      <button class="secondary" id="key-btn" type="button">Key</button>
     </div>
   </header>
 
   <main id="workspace">
+    <div id="status-pill">Ready</div>
     <div id="empty-hint">
       <h2>Coco AI</h2>
-      <p>Type or tap the mic to map an idea into connected blocks.</p>
+      <p>Type below or tap Voice to map an idea into connected blocks.</p>
     </div>
     <div id="canvas-stage">
       <svg id="connections">
@@ -37,28 +37,22 @@
     </div>
   </main>
 
-  <div class="status-pill" id="status-text">Ready</div>
-
-  <!-- Bottom Bar: Simple Input + Mobile Voice & Keyboard Toggle -->
+  <!-- Always-visible prompt bar on both mobile and desktop -->
   <div class="prompt-bar" id="prompt-bar">
-    <button class="icon-btn" id="keyboard-btn" aria-label="Keyboard input" title="Keyboard">
+    <button class="icon-btn" id="keyboard-btn" type="button" aria-label="Focus keyboard" title="Keyboard">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect>
         <line x1="6" y1="8" x2="6" y2="8"></line>
         <line x1="10" y1="8" x2="10" y2="8"></line>
         <line x1="14" y1="8" x2="14" y2="8"></line>
         <line x1="18" y1="8" x2="18" y2="8"></line>
-        <line x1="6" y1="12" x2="6" y2="12"></line>
-        <line x1="10" y1="12" x2="10" y2="12"></line>
-        <line x1="14" y1="12" x2="14" y2="12"></line>
-        <line x1="18" y1="12" x2="18" y2="12"></line>
         <line x1="7" y1="16" x2="17" y2="16"></line>
       </svg>
     </button>
 
     <input type="text" id="prompt-input" placeholder="Ask Coco AI..." autocomplete="off" />
 
-    <button class="icon-btn" id="mic-btn" aria-label="Voice input" title="Voice">
+    <button class="icon-btn" id="mic-btn" type="button" aria-label="Voice input" title="Voice">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
         <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
@@ -67,46 +61,22 @@
       </svg>
     </button>
 
-    <button id="send-btn">Go</button>
-  </div>
-
-  <!-- Mobile Floating Dock (Voice & Keyboard buttons) -->
-  <div class="mobile-dock" id="mobile-dock">
-    <button class="dock-btn" id="mobile-kb-btn" aria-label="Open keyboard">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect>
-        <line x1="6" y1="8" x2="6" y2="8"></line>
-        <line x1="10" y1="8" x2="10" y2="8"></line>
-        <line x1="14" y1="8" x2="14" y2="8"></line>
-        <line x1="18" y1="8" x2="18" y2="8"></line>
-        <line x1="7" y1="16" x2="17" y2="16"></line>
-      </svg>
-      <span>Keyboard</span>
-    </button>
-    <button class="dock-btn primary" id="mobile-voice-btn" aria-label="Speak to Coco AI">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-        <line x1="12" y1="19" x2="12" y2="23"></line>
-        <line x1="8" y1="23" x2="16" y2="23"></line>
-      </svg>
-      <span>Voice</span>
-    </button>
+    <button id="send-btn" type="button">Go</button>
   </div>
 
   <!-- API Key Modal -->
   <div id="key-modal">
     <div class="modal-card">
       <h3>Gemini API Key</h3>
-      <p>Stored only in your browser (localStorage). All selectable models use Google AI Studio's free tier (no credit card required).</p>
+      <p>Saved only in your browser (localStorage). Get a free key from Google AI Studio.</p>
       <input type="password" id="api-key-input" placeholder="AIza..." />
       <div class="modal-actions">
-        <button class="secondary" id="close-modal">Cancel</button>
-        <button id="save-key">Save</button>
+        <button class="secondary" id="close-modal" type="button">Cancel</button>
+        <button id="save-key" type="button">Save</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

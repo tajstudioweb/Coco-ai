@@ -13,7 +13,7 @@ modelSelect.addEventListener("change", () => {
 
 const SYSTEM_PROMPT = `You are Coco AI, a visual thinking engine.
 Break your explanation into a structured graph of connected boxes (nodes) and directional links (edges).
-Return ONLY valid JSON matching this exact schema (no markdown fences, no extra text):
+Return ONLY valid JSON matching this exact schema:
 {
   "nodes": [
     {
@@ -21,30 +21,28 @@ Return ONLY valid JSON matching this exact schema (no markdown fences, no extra 
       "type": "concept" | "action" | "result" | "diagram",
       "title": "Short heading (2-5 words)",
       "body": "Concise explanation (1-2 sentences max).",
-      "svg": "Optional simple, clean black-and-white inline <svg viewBox='0 0 180 100'>...</svg> diagram if drawing helps explain this node, otherwise null."
+      "svg": "Optional simple black-and-white inline <svg viewBox='0 0 180 100'>...</svg> diagram if helpful, otherwise null."
     }
   ],
   "edges": [
     {
       "from": "n1",
       "to": "n2",
-      "label": "Short verb phrase like 'leads to', 'causes', 'requires'"
+      "label": "Short verb phrase like 'leads to', 'causes'"
     }
   ]
 }
-Keep graphs focused: 3 to 5 nodes. Use simple black-and-white SVG strokes (#111111) when drawing diagrams.`;
+Keep graphs focused: 3 to 5 nodes.`;
 
 const workspace = document.getElementById("workspace");
 const stage = document.getElementById("canvas-stage");
 const svgLayer = document.getElementById("connections");
 const emptyHint = document.getElementById("empty-hint");
-const statusText = document.getElementById("status-text");
+const statusText = document.getElementById("status-pill");
 const promptInput = document.getElementById("prompt-input");
-const sendBtn = document.getElementById("send-btn");
-const micBtn = document.getElementById("mic-btn");
 const keyboardBtn = document.getElementById("keyboard-btn");
-const mobileKbBtn = document.getElementById("mobile-kb-btn");
-const mobileVoiceBtn = document.getElementById("mobile-voice-btn");
+const micBtn = document.getElementById("mic-btn");
+const sendBtn = document.getElementById("send-btn");
 const clearBtn = document.getElementById("clear-btn");
 
 const keyModal = document.getElementById("key-modal");
@@ -63,7 +61,6 @@ function sanitizeSvg(svgString) {
   const doc = parser.parseFromString(svgString, "image/svg+xml");
   const svg = doc.querySelector("svg");
   if (!svg || doc.querySelector("parsererror")) return null;
-
   svg.querySelectorAll("script, foreignObject, iframe, object, embed").forEach((el) => el.remove());
   svg.querySelectorAll("*").forEach((el) => {
     for (const attr of [...el.attributes]) {
@@ -75,28 +72,15 @@ function sanitizeSvg(svgString) {
   return svg;
 }
 
-// Mobile Keyboard Toggle
-function openKeyboardMode() {
-  document.body.classList.add("keyboard-open");
-  setTimeout(() => promptInput.focus(), 40);
-}
-function closeKeyboardMode() {
-  document.body.classList.remove("keyboard-open");
-  promptInput.blur();
-}
-
-mobileKbBtn.addEventListener("click", openKeyboardMode);
 keyboardBtn.addEventListener("click", () => {
-  if (window.innerWidth <= 680) {
-    closeKeyboardMode();
-  } else {
-    promptInput.focus();
-  }
+  promptInput.focus();
+  promptInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
 keyBtn.addEventListener("click", () => {
   apiKeyInput.value = API_KEY;
   keyModal.style.display = "flex";
+  setTimeout(() => apiKeyInput.focus(), 50);
 });
 closeModal.addEventListener("click", () => { keyModal.style.display = "none"; });
 saveKeyBtn.addEventListener("click", () => {
@@ -105,6 +89,7 @@ saveKeyBtn.addEventListener("click", () => {
   if (val) localStorage.setItem(STORAGE_KEY, val);
   else localStorage.removeItem(STORAGE_KEY);
   keyModal.style.display = "none";
+  statusText.textContent = val ? "Key saved" : "Key cleared";
 });
 
 clearBtn.addEventListener("click", () => {
@@ -160,33 +145,28 @@ function makeDraggable(record) {
   let dragging = false;
   let startX, startY, origX, origY;
 
-  const start = (clientX, clientY) => {
+  record.el.addEventListener("pointerdown", (e) => {
     dragging = true;
-    startX = clientX;
-    startY = clientY;
+    startX = e.clientX;
+    startY = e.clientY;
     origX = record.x;
     origY = record.y;
+    record.el.setPointerCapture(e.pointerId);
     record.el.style.zIndex = 12;
-  };
-  const move = (clientX, clientY) => {
+  });
+  record.el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    record.x = Math.max(0, origX + (clientX - startX));
-    record.y = Math.max(0, origY + (clientY - startY));
+    record.x = Math.max(0, origX + (e.clientX - startX));
+    record.y = Math.max(0, origY + (e.clientY - startY));
     record.el.style.left = `${record.x}px`;
     record.el.style.top = `${record.y}px`;
     renderEdges();
-  };
+  });
   const end = () => {
     if (!dragging) return;
     dragging = false;
     record.el.style.zIndex = 2;
   };
-
-  record.el.addEventListener("pointerdown", (e) => {
-    record.el.setPointerCapture(e.pointerId);
-    start(e.clientX, e.clientY);
-  });
-  record.el.addEventListener("pointermove", (e) => move(e.clientX, e.clientY));
   record.el.addEventListener("pointerup", end);
   record.el.addEventListener("pointercancel", end);
 }
@@ -289,11 +269,11 @@ function layoutGraph(promptText, graph) {
         body: n.body,
         svg: n.svg,
         x: baseX + (idx % 2 === 0 ? 12 : 40),
-        y: baseY + (idx + 1) * 165
+        y: baseY + (idx + 1) * 170
       });
       if (idx === 0) edgesList.push({ from: promptNodeId, to: mappedId, label: "explains" });
     });
-    clusterOffsetY += (nodes.length + 1) * 165 + 70;
+    clusterOffsetY += (nodes.length + 1) * 170 + 70;
   } else {
     const colSpacing = 280;
     const rowSpacing = 190;
@@ -333,7 +313,10 @@ function layoutGraph(promptText, graph) {
 
 async function visualizePrompt() {
   const promptText = promptInput.value.trim();
-  if (!promptText) return;
+  if (!promptText) {
+    promptInput.focus();
+    return;
+  }
 
   if (!API_KEY) {
     keyModal.style.display = "flex";
@@ -342,7 +325,6 @@ async function visualizePrompt() {
 
   const activeModel = modelSelect.value;
   promptInput.value = "";
-  if (window.innerWidth <= 680) closeKeyboardMode();
   sendBtn.disabled = true;
   statusText.textContent = "Mapping...";
 
@@ -379,6 +361,7 @@ async function visualizePrompt() {
       y: clusterOffsetY
     });
     clusterOffsetY += 160;
+    renderEdges();
   } finally {
     sendBtn.disabled = false;
   }
@@ -389,24 +372,19 @@ promptInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") visualizePrompt();
 });
 
-// Voice Input (works on both desktop mic button and mobile dock voice button)
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SpeechRecognition) {
   const recognition = new SpeechRecognition();
   recognition.lang = "en-US";
   recognition.interimResults = false;
 
-  const startVoice = () => {
+  micBtn.addEventListener("click", () => {
     try {
       recognition.start();
       statusText.textContent = "Listening...";
       micBtn.classList.add("listening");
-      mobileVoiceBtn.classList.add("listening");
     } catch (_) {}
-  };
-
-  micBtn.addEventListener("click", startVoice);
-  mobileVoiceBtn.addEventListener("click", startVoice);
+  });
 
   recognition.onresult = (e) => {
     promptInput.value = e.results[0][0].transcript;
@@ -415,14 +393,12 @@ if (SpeechRecognition) {
   recognition.onerror = () => {
     statusText.textContent = "Ready";
     micBtn.classList.remove("listening");
-    mobileVoiceBtn.classList.remove("listening");
   };
   recognition.onend = () => {
     micBtn.classList.remove("listening");
-    mobileVoiceBtn.classList.remove("listening");
     if (statusText.textContent === "Listening...") statusText.textContent = "Ready";
   };
 } else {
-  micBtn.style.display = "none";
-  mobileVoiceBtn.style.display = "none";
+  micBtn.style.opacity = "0.5";
+  micBtn.title = "Voice input not supported in this browser";
 }
