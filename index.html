@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coco AI — Spatial Canvas</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <header>
+    <div class="brand">Coco AI — Spatial Canvas</div>
+    <div class="header-actions">
+      <span class="status" id="status-text">Ready</span>
+      <button class="secondary" id="clear-btn">Clear Canvas</button>
+      <button class="secondary" id="key-btn">API Key</button>
+    </div>
+  </header>
+
+  <main id="workspace">
+    <div id="empty-hint">
+      <h2>Ask Coco AI to map an idea</h2>
+      <p>Responses appear as connected blocks and simple SVG diagrams you can drag around. Try: <em>"Explain how a combustion engine works"</em> or <em>"Show what happens if I learn Python"</em>.</p>
+    </div>
+    <div id="canvas-stage">
+      <svg id="connections">
+        <defs>
+          <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#111111" />
+          </marker>
+        </defs>
+      </svg>
+    </div>
+  </main>
+
+  <div class="prompt-bar">
+    <input type="text" id="prompt-input" placeholder="Describe a concept, process, or question to visualize..." autocomplete="off" />
+    <button class="secondary" id="mic-btn">Mic</button>
+    <button id="send-btn">Visualize</button>
+  </div>
+
+  <!-- API Key Modal -->
+  <div id="key-modal">
+    <div class="modal-card">
+      <h3>Gemini API Key</h3>
+      <p>Stored locally in your browser (localStorage) for personal testing. Get a key from Google AI Studio.</p>
+      <input type="password" id="api-key-input" placeholder="AIza..." />
+      <div class="modal-actions">
+        <button class="secondary" id="close-modal">Cancel</button>
+        <button id="save-key">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
