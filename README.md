@@ -1,12 +1,14 @@
 # Coco AI — Spatial Canvas
 
-A clean, monochrome visual thinking canvas powered by Gemini. Responses render as draggable nodes connected by labeled arrows and inline SVG diagrams.
+A minimal, mobile-friendly visual thinking canvas powered by Gemini's free tier.
+
+## Free Models Included
+- `gemini-4-hydrogen` (Free tier)
+- `gemini-3.5-flash-lite` (Free tier)
+- `gemma-4-31b-it` (Free only)
 
 ## Deploy to GitHub Pages
-
-1. Create a new repository on GitHub.
-2. Upload `index.html`, `styles.css`, `app.js`, and `.nojekyll` to the repository root.
-3. Open **Settings → Pages**.
-4. Under **Build and deployment**, set **Source** to **Deploy from a branch**, pick your branch (`main`) and `/ (root)`, then click **Save**.
-5. Wait a minute for the build to finish, then open your Pages URL.
-6. Click **API Key** in the top-right corner and paste your Gemini API key (saved only in your browser's `localStorage`).
+1. Extract and upload `index.html`, `styles.css`, `app.js`, `README.md`, and `.nojekyll` to the root of your repository.
+2. Go to **Settings → Pages**.
+3. Set **Source** to **Deploy from a branch**, pick `main` and `/ (root)`, then click **Save**.
+4. Open the published URL, tap **Key**, and paste your Gemini API key from Google AI Studio (stored only in your browser's `localStorage`).
